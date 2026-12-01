@@ -2,9 +2,11 @@
 set -euo pipefail
 export LC_ALL=C
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PLUGIN_DIR="$(dirname "$SCRIPT_DIR")"
-STATE_FILE="$PLUGIN_DIR/state.env"
+# Store state outside the plugin folder so writing it never triggers Quickshell's
+# plugin file-watcher (which reloads the plugin and closes the open panel).
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy"
+STATE_FILE="$STATE_DIR/madmasx-looknfeel.env"
+mkdir -p "$STATE_DIR"
 
 cmd="${1:-}"
 

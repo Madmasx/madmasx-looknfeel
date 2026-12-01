@@ -149,9 +149,8 @@ Panel {
   function scheduleNightLight() { nightDebounce.restart() }
   function scheduleColumnWidth() { colWidthDebounce.restart() }
 
-  function applyNow(skipPersist) {
+  function applyNow() {
     statusError = ""
-    if (!skipPersist) persistSettings()
     applyProc.command = [
       root.helperPath, "apply",
       String(root.borderSize),
@@ -182,27 +181,22 @@ Panel {
   }
 
   function applyBrightness() {
-    persistSettings()
     Quickshell.execDetached([root.helperPath, "brightness", String(root.screenBrightness)])
   }
 
   function applyGamma() {
-    persistSettings()
     Quickshell.execDetached([root.helperPath, "gamma", String(root.screenGamma)])
   }
 
   function applyNightLight() {
-    persistSettings()
     Quickshell.execDetached([root.helperPath, "nightlight", root.nightLightOn ? "1" : "0", String(root.colorTemp)])
   }
 
   function applyAnimations() {
-    persistSettings()
     Quickshell.execDetached([root.helperPath, "animations", root.animationsEnabled ? "1" : "0"])
   }
 
   function applyColumnWidth() {
-    persistSettings()
     Quickshell.execDetached([root.helperPath, "column-width", root.round2(root.columnWidth).toFixed(2)])
   }
 
@@ -714,7 +708,6 @@ Panel {
           checked: root.autoApply
           onToggled: {
             root.autoApply = !root.autoApply
-            root.persistSettings()
             Quickshell.execDetached([root.helperPath, "set-auto-apply", root.autoApply ? "1" : "0"])
           }
         }
