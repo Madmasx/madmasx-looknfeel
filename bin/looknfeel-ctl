@@ -1,0 +1,212 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export LC_ALL=C
+
+cmd="${1:-}"
+
+get_int() {
+  hyprctl getoption "$1" 2>/dev/null | awk '/^(int|custom type):/ {print $2; exit}'
+}
+
+get_float() {
+  hyprctl getoption "$1" 2>/dev/null | awk '/^float:/ {print $2; exit}'
+}
+
+get_bool() {
+  hyprctl getoption "$1" 2>/dev/null | awk '/^bool:/ {print ($2 == "true" ? 1 : 0); exit}'
+}
+
+case "$cmd" in
+  read)
+    border="$(get_int general:border_size)"
+    rounding="$(get_int decoration:rounding)"
+    gaps_in="$(hyprctl getoption general:gaps_in 2>/dev/null | awk '/^(css gap data|custom type):/ {for (i=1; i<=NF; i++) if ($i ~ /^[0-9]+$/) {print $i; exit}}')"
+    gaps_out="$(hyprctl getoption general:gaps_out 2>/dev/null | awk '/^(css gap data|custom type):/ {for (i=1; i<=NF; i++) if ($i ~ /^[0-9]+$/) {print $i; exit}}')"
+    active_op="$(get_float decoration:active_opacity)"
+    inactive_op="$(get_float decoration:inactive_opacity)"
+    dim="$(get_bool decoration:dim_inactive)"
+    blur_en="$(get_bool decoration:blur:enabled)"
+    blur_size="$(get_int decoration:blur:size)"
+    blur_passes="$(get_int decoration:blur:passes)"
+    blur_xray="$(get_bool decoration:blur:xray)"
+    shadow="$(get_bool decoration:shadow:enabled)"
+    blur_noise="$(get_float decoration:blur:noise)"
+    blur_contrast="$(get_float decoration:blur:contrast)"
+    blur_brightness="$(get_float decoration:blur:brightness)"
+    blur_vibrancy="$(get_float decoration:blur:vibrancy)"
+    blur_popups="$(get_bool decoration:blur:popups)"
+
+    # Display controls: brightness, gamma, blue light temp, animations
+    brightness="50"
+    if command -v brightnessctl >/dev/null 2>&1; then
+      b_raw="$(brightnessctl -m 2>/dev/null | awk -F, '{gsub(/%/, "", $4); print $4; exit}')"
+      [[ "$b_raw" =~ ^[0-9]+$ ]] && brightness="$b_raw"
+    fi
+
+    temp="6500"
+    night_on="0"
+    gamma="100"
+    if command -v hyprsunset >/dev/null 2>&1; then
+      t_raw="$(hyprctl hyprsunset temperature 2>/dev/null | tr -dc '0-9')"
+      if [[ "$t_raw" =~ ^[0-9]+$ ]] && [ "$t_raw" -ge 1500 ] && [ "$t_raw" -le 10000 ]; then
+        temp="$t_raw"
+        [ "$temp" -lt 6300 ] && night_on="1"
+      fi
+      g_raw="$(hyprctl hyprsunset gamma 2>/dev/null | awk '{printf "%d", $1}')"
+      if [[ "$g_raw" =~ ^[0-9]+$ ]] && [ "$g_raw" -ge 20 ] && [ "$g_raw" -le 100 ]; then
+        gamma="$g_raw"
+      fi
+    fi
+
+    anims="$(get_bool animations:enabled)"
+    col_width="$(get_float scrolling:column_width)"
+
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+      "${border:-1}" "${rounding:-6}" "${gaps_in:-4}" "${gaps_out:-9}" \
+      "${active_op:-1.0}" "${inactive_op:-0.94}" "${dim:-0}" \
+      "${blur_en:-1}" "${blur_size:-5}" "${blur_passes:-3}" "${blur_xray:-0}" "${shadow:-0}" \
+      "${blur_noise:-0.01}" "${blur_contrast:-0.89}" "${blur_brightness:-1.00}" "${blur_vibrancy:-0.17}" "${blur_popups:-0}" \
+      "$brightness" "$gamma" "$night_on" "$temp" "${anims:-1}" "${col_width:-0.50}"
+    ;;
+
+  apply)
+    border="${2:-1}"
+    rounding="${3:-6}"
+    gaps_in="${4:-4}"
+    gaps_out="${5:-9}"
+    active_op="${6:-1.00}"
+    inactive_op="${7:-0.94}"
+    dim="${8:-0}"
+    blur_en="${9:-1}"
+    blur_size="${10:-5}"
+    blur_passes="${11:-3}"
+    blur_xray="${12:-0}"
+    shadow="${13:-0}"
+    blur_noise="${14:-0.01}"
+    blur_contrast="${15:-0.89}"
+    blur_brightness="${16:-1.00}"
+    blur_vibrancy="${17:-0.17}"
+    blur_popups="${18:-0}"
+
+    for v in "$border" "$rounding" "$gaps_in" "$gaps_out" "$dim" "$blur_en" "$blur_size" "$blur_passes" "$blur_xray" "$shadow" "$blur_popups"; do
+      [[ "$v" =~ ^[0-9]+$ ]] || { echo "invalid-int:$v" >&2; exit 1; }
+    done
+    for v in "$active_op" "$inactive_op" "$blur_noise" "$blur_contrast" "$blur_brightness" "$blur_vibrancy"; do
+      [[ "$v" =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "invalid-float:$v" >&2; exit 1; }
+    done
+
+    dim_b="false"; [ "$dim" = "1" ] && dim_b="true"
+    blur_b="false"; [ "$blur_en" = "1" ] && blur_b="true"
+    xray_b="false"; [ "$blur_xray" = "1" ] && xray_b="true"
+    shadow_b="false"; [ "$shadow" = "1" ] && shadow_b="true"
+    popups_b="false"; [ "$blur_popups" = "1" ] && popups_b="true"
+
+    lua_code="hl.config({
+      general = {
+        border_size = $border,
+        gaps_in = $gaps_in,
+        gaps_out = $gaps_out,
+      },
+      decoration = {
+        rounding = $rounding,
+        active_opacity = $active_op,
+        inactive_opacity = $inactive_op,
+        dim_inactive = $dim_b,
+        blur = {
+          enabled = $blur_b,
+          size = $blur_size,
+          passes = $blur_passes,
+          noise = $blur_noise,
+          contrast = $blur_contrast,
+          brightness = $blur_brightness,
+          vibrancy = $blur_vibrancy,
+          popups = $popups_b,
+          ignore_opacity = true,
+          xray = $xray_b,
+        },
+        shadow = {
+          enabled = $shadow_b,
+        },
+      },
+    })
+    hl.window_rule({
+      name = \"madmasx-looknfeel-opacity\",
+      match = { tag = \"transparent-window\" },
+      opacity = \"$active_op override $inactive_op override\",
+    })
+    hl.layer_rule({
+      name = \"madmasx-looknfeel-panels-blur\",
+      match = { namespace = \"^(omarchy-keyboard-panel|omarchy-menu|omarchy-clipboard|omarchy-notifications|omarchy-osd|omarchy-bar|omarchy-dock)$\" },
+      blur = $blur_b,
+      ignore_alpha = 0.2,
+    })"
+
+    out="$(hyprctl eval "$lua_code" 2>&1)"
+    if [ "$out" != "ok" ]; then
+      echo "$out" >&2
+      exit 1
+    fi
+    ;;
+
+  brightness)
+    val="${2:-50}"
+    [[ "$val" =~ ^[0-9]+$ ]] || { echo "invalid-brightness:$val" >&2; exit 1; }
+    [ "$val" -lt 5 ] && val=5
+    [ "$val" -gt 100 ] && val=100
+    brightnessctl set "${val}%" >/dev/null
+    ;;
+
+  gamma)
+    val="${2:-100}"
+    [[ "$val" =~ ^[0-9]+$ ]] || { echo "invalid-gamma:$val" >&2; exit 1; }
+    [ "$val" -lt 40 ] && val=40
+    [ "$val" -gt 100 ] && val=100
+    if ! pgrep -x hyprsunset >/dev/null 2>&1; then
+      nohup hyprsunset >/dev/null 2>&1 &
+      sleep 0.3
+    fi
+    hyprctl hyprsunset gamma "$val" >/dev/null
+    ;;
+
+  nightlight)
+    enabled="${2:-0}"
+    temp="${3:-4000}"
+    [[ "$temp" =~ ^[0-9]+$ ]] || { echo "invalid-temp:$temp" >&2; exit 1; }
+    [ "$temp" -lt 2200 ] && temp=2200
+    [ "$temp" -gt 6500 ] && temp=6500
+    if ! pgrep -x hyprsunset >/dev/null 2>&1; then
+      nohup hyprsunset >/dev/null 2>&1 &
+      sleep 0.3
+    fi
+    if [ "$enabled" = "1" ] && [ "$temp" -lt 6500 ]; then
+      hyprctl hyprsunset temperature "$temp" >/dev/null
+    else
+      hyprctl hyprsunset identity >/dev/null
+    fi
+    ;;
+
+  animations)
+    enabled="${2:-1}"
+    anim_b="false"; [ "$enabled" = "1" ] && anim_b="true"
+    out="$(hyprctl eval "hl.config({ animations = { enabled = $anim_b } })" 2>&1)"
+    if [ "$out" != "ok" ]; then
+      echo "$out" >&2
+      exit 1
+    fi
+    ;;
+
+  column-width)
+    val="${2:-0.50}"
+    [[ "$val" =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "invalid-colwidth:$val" >&2; exit 1; }
+    out="$(hyprctl eval "hl.config({ scrolling = { column_width = $val } }); hl.dispatch(hl.dsp.layout(\"colresize all $val\"))" 2>&1)"
+    if [ "$out" != "ok" ]; then
+      echo "$out" >&2
+      exit 1
+    fi
+    ;;
+
+  *)
+    echo "unknown-command" >&2
+    exit 1
+    ;;
+esac

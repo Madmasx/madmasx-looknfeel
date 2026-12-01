@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "id": "madmasx.looknfeel",
+  "name": "Look & Feel",
+  "version": "1.1.0",
+  "author": "madmasx",
+  "license": "MIT",
+  "description": "Live Hyprland appearance tuner for Omarchy: borders, corner rounding, gaps, window opacity, full blur controls, shadows, and quick presets right from the bar.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "Look & Feel",
+    "description": "Tune Hyprland borders, rounding, gaps, transparency, blur, and shadows live from the bar.",
+    "category": "Appearance",
+    "allowMultiple": false,
+    "defaultSection": "right",
+    "defaults": {
+      "autoApply": false,
+      "borderSize": 1,
+      "rounding": 6,
+      "gapsIn": 4,
+      "gapsOut": 9,
+      "activeOpacity": 1.0,
+      "inactiveOpacity": 0.94,
+      "dimInactive": false,
+      "blurEnabled": true,
+      "blurSize": 5,
+      "blurPasses": 3,
+      "blurNoise": 0.01,
+      "blurContrast": 0.89,
+      "blurBrightness": 1.0,
+      "blurVibrancy": 0.17,
+      "blurPopups": false,
+      "blurXray": false,
+      "shadowEnabled": false
+    },
+    "schema": [
+      {
+        "key": "autoApply",
+        "type": "boolean",
+        "label": "Restore saved values on login",
+        "defaultValue": false
+      }
+    ]
+  }
+}
