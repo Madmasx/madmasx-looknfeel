@@ -19,7 +19,7 @@
     "allowMultiple": false,
     "defaultSection": "right",
     "defaults": {
-      "autoApply": false,
+      "autoApply": true,
       "borderSize": 1,
       "rounding": 6,
       "gapsIn": 4,
@@ -36,14 +36,16 @@
       "blurVibrancy": 0.17,
       "blurPopups": false,
       "blurXray": false,
-      "shadowEnabled": false
+      "shadowEnabled": false,
+      "animationsEnabled": true,
+      "columnWidth": 0.50
     },
     "schema": [
       {
         "key": "autoApply",
         "type": "boolean",
         "label": "Restore saved values on login",
-        "defaultValue": false
+        "defaultValue": true
       }
     ]
   }

@@ -43,10 +43,10 @@ Panel {
   property real blurContrast: Number(setting("blurContrast", 0.89))
   property real blurBrightness: Number(setting("blurBrightness", 1.0))
   property real blurVibrancy: Number(setting("blurVibrancy", 0.17))
-  property bool blurPopups: setting("blurPopups", false) === true
-  property bool blurXray: setting("blurXray", false) === true
-  property bool shadowEnabled: setting("shadowEnabled", false) === true
-  property bool autoApply: setting("autoApply", false) === true
+  property bool blurPopups: false
+  property bool blurXray: false
+  property bool shadowEnabled: false
+  property bool autoApply: true
 
   // Display properties (brightness, gamma, blue light, animations)
   property int screenBrightness: 50
@@ -54,8 +54,9 @@ Panel {
   property bool nightLightOn: false
   property int colorTemp: 4000
   property bool animationsEnabled: true
-  property real columnWidth: Number(setting("columnWidth", 0.50))
+  property real columnWidth: 0.50
 
+  property bool startupDone: false
   property bool applyPending: false
   property string statusError: ""
 
@@ -82,6 +83,33 @@ Panel {
     return isNaN(n) ? fallback : n
   }
 
+  function loadFromSettings() {
+    autoApply = setting("autoApply", true) !== false
+    borderSize = safeInt(setting("borderSize", 1), 1)
+    rounding = safeInt(setting("rounding", 6), 6)
+    gapsIn = safeInt(setting("gapsIn", 4), 4)
+    gapsOut = safeInt(setting("gapsOut", 9), 9)
+    activeOpacity = safeFloat(setting("activeOpacity", 1.0), 1.0)
+    inactiveOpacity = safeFloat(setting("inactiveOpacity", 0.94), 0.94)
+    dimInactive = setting("dimInactive", false) === true
+    blurEnabled = setting("blurEnabled", true) !== false
+    blurSize = safeInt(setting("blurSize", 5), 5)
+    blurPasses = safeInt(setting("blurPasses", 3), 3)
+    blurNoise = safeFloat(setting("blurNoise", 0.01), 0.01)
+    blurContrast = safeFloat(setting("blurContrast", 0.89), 0.89)
+    blurBrightness = safeFloat(setting("blurBrightness", 1.0), 1.0)
+    blurVibrancy = safeFloat(setting("blurVibrancy", 0.17), 0.17)
+    blurPopups = setting("blurPopups", false) === true
+    blurXray = setting("blurXray", false) === true
+    shadowEnabled = setting("shadowEnabled", false) === true
+    animationsEnabled = setting("animationsEnabled", true) !== false
+    columnWidth = safeFloat(setting("columnWidth", 0.50), 0.50)
+    if (setting("screenBrightness", -1) >= 0) screenBrightness = safeInt(setting("screenBrightness", 50), 50)
+    if (setting("screenGamma", -1) >= 0) screenGamma = safeInt(setting("screenGamma", 100), 100)
+    if (setting("nightLightOn", null) !== null) nightLightOn = setting("nightLightOn", false) === true
+    if (setting("colorTemp", -1) >= 0) colorTemp = safeInt(setting("colorTemp", 4000), 4000)
+  }
+
   function persistSettings() {
     var next = Object.assign({}, root.settings, {
       autoApply: root.autoApply,
@@ -101,7 +129,13 @@ Panel {
       blurVibrancy: root.round2(root.blurVibrancy),
       blurPopups: root.blurPopups,
       blurXray: root.blurXray,
-      shadowEnabled: root.shadowEnabled
+      shadowEnabled: root.shadowEnabled,
+      animationsEnabled: root.animationsEnabled,
+      columnWidth: root.round2(root.columnWidth),
+      screenBrightness: root.screenBrightness,
+      screenGamma: root.screenGamma,
+      nightLightOn: root.nightLightOn,
+      colorTemp: root.colorTemp
     })
     root.settings = next
     if (root.bar && root.bar.shell) {
@@ -115,9 +149,9 @@ Panel {
   function scheduleNightLight() { nightDebounce.restart() }
   function scheduleColumnWidth() { colWidthDebounce.restart() }
 
-  function applyNow() {
+  function applyNow(skipPersist) {
     statusError = ""
-    persistSettings()
+    if (!skipPersist) persistSettings()
     applyProc.command = [
       root.helperPath, "apply",
       String(root.borderSize),
@@ -136,7 +170,9 @@ Panel {
       root.round2(root.blurContrast).toFixed(2),
       root.round2(root.blurBrightness).toFixed(2),
       root.round2(root.blurVibrancy).toFixed(2),
-      root.blurPopups ? "1" : "0"
+      root.blurPopups ? "1" : "0",
+      root.animationsEnabled ? "1" : "0",
+      root.round2(root.columnWidth).toFixed(2)
     ]
     if (applyProc.running) {
       applyPending = true
@@ -146,26 +182,70 @@ Panel {
   }
 
   function applyBrightness() {
+    persistSettings()
     Quickshell.execDetached([root.helperPath, "brightness", String(root.screenBrightness)])
   }
 
   function applyGamma() {
+    persistSettings()
     Quickshell.execDetached([root.helperPath, "gamma", String(root.screenGamma)])
   }
 
   function applyNightLight() {
+    persistSettings()
     Quickshell.execDetached([root.helperPath, "nightlight", root.nightLightOn ? "1" : "0", String(root.colorTemp)])
   }
 
   function applyAnimations() {
+    persistSettings()
     Quickshell.execDetached([root.helperPath, "animations", root.animationsEnabled ? "1" : "0"])
   }
 
   function applyColumnWidth() {
-    var next = Object.assign({}, root.settings, { columnWidth: root.round2(root.columnWidth) })
-    root.settings = next
-    if (root.bar && root.bar.shell) root.bar.shell.updateEntryInline(root.moduleName, next)
+    persistSettings()
     Quickshell.execDetached([root.helperPath, "column-width", root.round2(root.columnWidth).toFixed(2)])
+  }
+
+  function applyStartupState() {
+    if (root.startupDone) return
+    root.startupDone = true
+    if (!restoreProc.running) restoreProc.running = true
+  }
+
+  function applyTsv(text) {
+    var f = String(text || "").trim().split("\t")
+    if (f.length >= 17) {
+      root.borderSize = root.safeInt(f[0], 1)
+      root.rounding = root.safeInt(f[1], 6)
+      root.gapsIn = root.safeInt(f[2], 4)
+      root.gapsOut = root.safeInt(f[3], 9)
+      root.activeOpacity = root.safeFloat(f[4], 1.0)
+      root.inactiveOpacity = root.safeFloat(f[5], 0.94)
+      root.dimInactive = f[6] === "1"
+      root.blurEnabled = f[7] === "1"
+      root.blurSize = root.safeInt(f[8], 5)
+      root.blurPasses = root.safeInt(f[9], 3)
+      root.blurXray = f[10] === "1"
+      root.shadowEnabled = f[11] === "1"
+      root.blurNoise = root.safeFloat(f[12], 0.01)
+      root.blurContrast = root.safeFloat(f[13], 0.89)
+      root.blurBrightness = root.safeFloat(f[14], 1.0)
+      root.blurVibrancy = root.safeFloat(f[15], 0.17)
+      root.blurPopups = f[16] === "1"
+    }
+    if (f.length >= 22) {
+      root.screenBrightness = root.safeInt(f[17], 50)
+      root.screenGamma = root.safeInt(f[18], 100)
+      root.nightLightOn = f[19] === "1"
+      root.colorTemp = root.safeInt(f[20], 4000)
+      root.animationsEnabled = f[21] === "1"
+    }
+    if (f.length >= 23) {
+      root.columnWidth = root.safeFloat(f[22], 0.50)
+    }
+    if (f.length >= 24) {
+      root.autoApply = f[23] === "1"
+    }
   }
 
   function setTempPreset(kelvin) {
@@ -218,38 +298,16 @@ Panel {
     command: [root.helperPath, "read"]
     stdout: StdioCollector {
       waitForEnd: true
-      onStreamFinished: {
-        var f = String(text || "").trim().split("\t")
-        if (f.length >= 17) {
-          root.borderSize = root.safeInt(f[0], 1)
-          root.rounding = root.safeInt(f[1], 6)
-          root.gapsIn = root.safeInt(f[2], 4)
-          root.gapsOut = root.safeInt(f[3], 9)
-          root.activeOpacity = root.safeFloat(f[4], 1.0)
-          root.inactiveOpacity = root.safeFloat(f[5], 0.94)
-          root.dimInactive = f[6] === "1"
-          root.blurEnabled = f[7] === "1"
-          root.blurSize = root.safeInt(f[8], 5)
-          root.blurPasses = root.safeInt(f[9], 3)
-          root.blurXray = f[10] === "1"
-          root.shadowEnabled = f[11] === "1"
-          root.blurNoise = root.safeFloat(f[12], 0.01)
-          root.blurContrast = root.safeFloat(f[13], 0.89)
-          root.blurBrightness = root.safeFloat(f[14], 1.0)
-          root.blurVibrancy = root.safeFloat(f[15], 0.17)
-          root.blurPopups = f[16] === "1"
-        }
-        if (f.length >= 22) {
-          root.screenBrightness = root.safeInt(f[17], 50)
-          root.screenGamma = root.safeInt(f[18], 100)
-          root.nightLightOn = f[19] === "1"
-          root.colorTemp = root.safeInt(f[20], 4000)
-          root.animationsEnabled = f[21] === "1"
-        }
-        if (f.length >= 23) {
-          root.columnWidth = root.safeFloat(f[22], 0.50)
-        }
-      }
+      onStreamFinished: root.applyTsv(text)
+    }
+  }
+
+  Process {
+    id: restoreProc
+    command: [root.helperPath, "restore"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: root.applyTsv(text)
     }
   }
 
@@ -270,9 +328,19 @@ Panel {
     }
   }
 
+  Timer {
+    id: startupTimer
+    interval: 450
+    repeat: false
+    onTriggered: root.applyStartupState()
+  }
+
   Component.onCompleted: {
-    if (root.autoApply) applyNow()
-    readLive()
+    startupTimer.restart()
+  }
+
+  onSettingsChanged: {
+    if (!root.startupDone) startupTimer.restart()
   }
 
   onOpenedChanged: {
@@ -644,7 +712,11 @@ Panel {
           label: strings.t("persist")
           subtitle: strings.t("persistDesc")
           checked: root.autoApply
-          onToggled: { root.autoApply = !root.autoApply; root.persistSettings() }
+          onToggled: {
+            root.autoApply = !root.autoApply
+            root.persistSettings()
+            Quickshell.execDetached([root.helperPath, "set-auto-apply", root.autoApply ? "1" : "0"])
+          }
         }
 
         Text {
