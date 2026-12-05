@@ -216,14 +216,20 @@ case "$cmd" in
       if [[ "$BRIGHTNESS" =~ ^[0-9]+$ ]] && command -v brightnessctl >/dev/null 2>&1; then
         brightnessctl set "${BRIGHTNESS}%" >/dev/null 2>&1 || true
       fi
-      if [[ "$GAMMA" =~ ^[0-9]+$ ]] && command -v hyprsunset >/dev/null 2>&1; then
-        hyprctl hyprsunset gamma "$GAMMA" >/dev/null 2>&1 || true
-      fi
-      if [ -n "$NIGHT_ON" ] && command -v hyprsunset >/dev/null 2>&1; then
-        if [ "$NIGHT_ON" = "1" ] && [[ "$TEMP" =~ ^[0-9]+$ ]] && [ "$TEMP" -lt 6500 ]; then
-          hyprctl hyprsunset temperature "$TEMP" >/dev/null 2>&1 || true
-        else
-          hyprctl hyprsunset identity >/dev/null 2>&1 || true
+      if command -v hyprsunset >/dev/null 2>&1; then
+        if ! pgrep -x hyprsunset >/dev/null 2>&1; then
+          nohup hyprsunset >/dev/null 2>&1 &
+          sleep 0.4
+        fi
+        if [[ "$GAMMA" =~ ^[0-9]+$ ]]; then
+          hyprctl hyprsunset gamma "$GAMMA" >/dev/null 2>&1 || true
+        fi
+        if [ -n "$NIGHT_ON" ]; then
+          if [ "$NIGHT_ON" = "1" ] && [[ "$TEMP" =~ ^[0-9]+$ ]] && [ "$TEMP" -lt 6500 ]; then
+            hyprctl hyprsunset temperature "$TEMP" >/dev/null 2>&1 || true
+          else
+            hyprctl hyprsunset identity >/dev/null 2>&1 || true
+          fi
         fi
       fi
     fi

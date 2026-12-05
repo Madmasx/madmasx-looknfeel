@@ -324,13 +324,24 @@ Panel {
 
   Timer {
     id: startupTimer
-    interval: 450
+    interval: 600
     repeat: false
     onTriggered: root.applyStartupState()
   }
 
+  // Second pass after login services (hyprsunset/display-settings) finish starting
+  Timer {
+    id: lateRestoreTimer
+    interval: 3500
+    repeat: false
+    onTriggered: {
+      if (root.autoApply && !restoreProc.running) restoreProc.running = true
+    }
+  }
+
   Component.onCompleted: {
     startupTimer.restart()
+    lateRestoreTimer.restart()
   }
 
   onSettingsChanged: {
