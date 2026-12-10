@@ -25,6 +25,8 @@
   "shadowEnabled": "Window shadows",
   "activeOpacity": "Active window",
   "inactiveOpacity": "Inactive window",
+  "terminalOnly": "Terminals only",
+  "terminalOnlyDesc": "Keep browsers and other apps 100% opaque",
   "dimInactive": "Dim inactive windows",
   "blurEnabled": "Background blur",
   "blurSize": "Blur radius",

@@ -55,6 +55,7 @@ Panel {
   property int colorTemp: 4000
   property bool animationsEnabled: true
   property real columnWidth: 0.50
+  property bool terminalOnly: true
 
   property bool startupDone: false
   property bool applyPending: false
@@ -171,7 +172,8 @@ Panel {
       root.round2(root.blurVibrancy).toFixed(2),
       root.blurPopups ? "1" : "0",
       root.animationsEnabled ? "1" : "0",
-      root.round2(root.columnWidth).toFixed(2)
+      root.round2(root.columnWidth).toFixed(2),
+      root.terminalOnly ? "1" : "0"
     ]
     if (applyProc.running) {
       applyPending = true
@@ -239,6 +241,9 @@ Panel {
     }
     if (f.length >= 24) {
       root.autoApply = f[23] === "1"
+    }
+    if (f.length >= 25) {
+      root.terminalOnly = f[24] === "1"
     }
   }
 
@@ -691,6 +696,12 @@ Panel {
           width: parent.width
           spacing: Style.space(6)
 
+          ToggleRow {
+            label: "󰆍  " + strings.t("terminalOnly")
+            subtitle: strings.t("terminalOnlyDesc")
+            checked: root.terminalOnly
+            onToggled: { root.terminalOnly = !root.terminalOnly; root.applyNow() }
+          }
           SliderRow {
             label: strings.t("activeOpacity")
             value: Math.round(root.activeOpacity * 100)

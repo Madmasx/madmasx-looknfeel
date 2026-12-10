@@ -25,6 +25,8 @@
   "shadowEnabled": "Sombras de ventana",
   "activeOpacity": "Ventana activa",
   "inactiveOpacity": "Ventana inactiva",
+  "terminalOnly": "Solo en terminales",
+  "terminalOnlyDesc": "Mantiene opacos el navegador y demás apps",
   "dimInactive": "Atenuar inactivas",
   "blurEnabled": "Difuminado (Blur)",
   "blurSize": "Radio / intensidad",

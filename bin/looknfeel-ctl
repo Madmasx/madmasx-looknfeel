@@ -43,6 +43,7 @@ load_state_defaults() {
   BLUR_POPUPS=0
   ANIMS=1
   COL_WIDTH=0.50
+  TERMINAL_ONLY=1
   BRIGHTNESS=""
   GAMMA=""
   NIGHT_ON=""
@@ -76,6 +77,7 @@ BLUR_VIBRANCY=$BLUR_VIBRANCY
 BLUR_POPUPS=$BLUR_POPUPS
 ANIMS=$ANIMS
 COL_WIDTH=$COL_WIDTH
+TERMINAL_ONLY=$TERMINAL_ONLY
 BRIGHTNESS=$BRIGHTNESS
 GAMMA=$GAMMA
 NIGHT_ON=$NIGHT_ON
@@ -91,6 +93,15 @@ apply_hypr_visuals() {
   local shadow_b="false"; [ "$SHADOW" = "1" ] && shadow_b="true"
   local popups_b="false"; [ "$BLUR_POPUPS" = "1" ] && popups_b="true"
   local anim_b="false"; [ "$ANIMS" = "1" ] && anim_b="true"
+  local global_active="$ACTIVE_OP"
+  local global_inactive="$INACTIVE_OP"
+  local rule_tag="transparent-window"
+  if [ "${TERMINAL_ONLY:-1}" = "1" ]; then
+    # Keep normal apps (browsers, editors, VectorCraft) 100% opaque; apply transparency+blur only to terminals.
+    global_active="1.00"
+    global_inactive="1.00"
+    rule_tag="terminal"
+  fi
 
   local lua_code="hl.config({
     general = {
@@ -106,8 +117,8 @@ apply_hypr_visuals() {
     },
     decoration = {
       rounding = $ROUNDING,
-      active_opacity = $ACTIVE_OP,
-      inactive_opacity = $INACTIVE_OP,
+      active_opacity = $global_active,
+      inactive_opacity = $global_inactive,
       dim_inactive = $dim_b,
       blur = {
         enabled = $blur_b,
@@ -128,7 +139,7 @@ apply_hypr_visuals() {
   })
   hl.window_rule({
     name = \"madmasx-looknfeel-opacity\",
-    match = { tag = \"transparent-window\" },
+    match = { tag = \"$rule_tag\" },
     opacity = \"$ACTIVE_OP override $INACTIVE_OP override\",
   })
   hl.layer_rule({
@@ -195,13 +206,19 @@ print_live() {
   col_width="$(get_float scrolling:column_width)"
   load_state_defaults
   auto_apply="${AUTO_APPLY:-1}"
+  local term_only="${TERMINAL_ONLY:-1}"
+  # In terminal-only mode, Hyprland global opacity is 1.00; report the terminal opacity from state.env
+  if [ "$term_only" = "1" ] && [ -f "$STATE_FILE" ]; then
+    active_op="$ACTIVE_OP"
+    inactive_op="$INACTIVE_OP"
+  fi
 
-  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
     "${border:-1}" "${rounding:-6}" "${gaps_in:-4}" "${gaps_out:-9}" \
     "${active_op:-1.0}" "${inactive_op:-0.94}" "${dim:-0}" \
     "${blur_en:-1}" "${blur_size:-5}" "${blur_passes:-3}" "${blur_xray:-0}" "${shadow:-0}" \
     "${blur_noise:-0.01}" "${blur_contrast:-0.89}" "${blur_brightness:-1.00}" "${blur_vibrancy:-0.17}" "${blur_popups:-0}" \
-    "$brightness" "$gamma" "$night_on" "$temp" "${anims:-1}" "${col_width:-0.50}" "$auto_apply"
+    "$brightness" "$gamma" "$night_on" "$temp" "${anims:-1}" "${col_width:-0.50}" "$auto_apply" "$term_only"
 }
 
 case "$cmd" in
@@ -264,8 +281,9 @@ case "$cmd" in
     BLUR_POPUPS="${18:-0}"
     ANIMS="${19:-$ANIMS}"
     COL_WIDTH="${20:-$COL_WIDTH}"
+    TERMINAL_ONLY="${21:-$TERMINAL_ONLY}"
 
-    for v in "$BORDER" "$ROUNDING" "$GAPS_IN" "$GAPS_OUT" "$DIM" "$BLUR_EN" "$BLUR_SIZE" "$BLUR_PASSES" "$BLUR_XRAY" "$SHADOW" "$BLUR_POPUPS" "$ANIMS"; do
+    for v in "$BORDER" "$ROUNDING" "$GAPS_IN" "$GAPS_OUT" "$DIM" "$BLUR_EN" "$BLUR_SIZE" "$BLUR_PASSES" "$BLUR_XRAY" "$SHADOW" "$BLUR_POPUPS" "$ANIMS" "$TERMINAL_ONLY"; do
       [[ "$v" =~ ^[0-9]+$ ]] || { echo "invalid-int:$v" >&2; exit 1; }
     done
     for v in "$ACTIVE_OP" "$INACTIVE_OP" "$BLUR_NOISE" "$BLUR_CONTRAST" "$BLUR_BRIGHTNESS" "$BLUR_VIBRANCY" "$COL_WIDTH"; do
