@@ -267,8 +267,8 @@ Panel {
     } else if (name === "glass") {
       borderSize = 1; rounding = 10; gapsIn = 4; gapsOut = 8
       activeOpacity = 0.78; inactiveOpacity = 0.72; dimInactive = false
-      blurEnabled = true; blurSize = 10; blurPasses = 4; blurNoise = 0.02
-      blurContrast = 1.10; blurBrightness = 1.05; blurVibrancy = 0.55
+      blurEnabled = true; blurSize = 20; blurPasses = 6; blurNoise = 0.03
+      blurContrast = 1.15; blurBrightness = 1.08; blurVibrancy = 0.60
       blurPopups = true; blurXray = false; shadowEnabled = true
     } else if (name === "zen") {
       borderSize = 1; rounding = 0; gapsIn = 0; gapsOut = 0
@@ -595,14 +595,14 @@ Panel {
             visible: root.blurEnabled
             label: strings.t("blurSize")
             value: root.blurSize
-            minVal: 1; maxVal: 20; stepVal: 1; suffix: ""
+            minVal: 1; maxVal: 36; stepVal: 1; suffix: ""
             onAdjusted: function(v) { root.blurSize = Math.round(v); root.scheduleApply() }
           }
           SliderRow {
             visible: root.blurEnabled
             label: strings.t("blurPasses")
             value: root.blurPasses
-            minVal: 1; maxVal: 6; stepVal: 1; suffix: ""
+            minVal: 1; maxVal: 8; stepVal: 1; suffix: ""
             onAdjusted: function(v) { root.blurPasses = Math.round(v); root.scheduleApply() }
           }
           SliderRow {
