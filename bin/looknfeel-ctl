@@ -95,12 +95,13 @@ apply_hypr_visuals() {
   local anim_b="false"; [ "$ANIMS" = "1" ] && anim_b="true"
   local global_active="$ACTIVE_OP"
   local global_inactive="$INACTIVE_OP"
-  local rule_tag="transparent-window"
+  local rule_tag="transparent-window*"
   if [ "${TERMINAL_ONLY:-1}" = "1" ]; then
     # Keep normal apps (browsers, editors, VectorCraft) 100% opaque; apply transparency+blur only to terminals.
+    # Dynamic Hyprland tags carry a trailing '*' (`terminal*`), so match with the wildcard.
     global_active="1.00"
     global_inactive="1.00"
-    rule_tag="terminal"
+    rule_tag="terminal*"
   fi
 
   local lua_code="hl.config({
