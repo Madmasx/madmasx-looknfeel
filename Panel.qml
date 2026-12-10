@@ -56,6 +56,7 @@ Panel {
   property bool animationsEnabled: true
   property real columnWidth: 0.50
   property bool terminalOnly: true
+  property int menuBorder: 2
 
   property bool startupDone: false
   property bool applyPending: false
@@ -149,6 +150,7 @@ Panel {
   function scheduleGamma() { gammaDebounce.restart() }
   function scheduleNightLight() { nightDebounce.restart() }
   function scheduleColumnWidth() { colWidthDebounce.restart() }
+  function scheduleMenuBorder() { menuBorderDebounce.restart() }
 
   function applyNow() {
     statusError = ""
@@ -202,6 +204,10 @@ Panel {
     Quickshell.execDetached([root.helperPath, "column-width", root.round2(root.columnWidth).toFixed(2)])
   }
 
+  function applyMenuBorder() {
+    Quickshell.execDetached([root.helperPath, "menu-border", String(root.menuBorder)])
+  }
+
   function applyStartupState() {
     if (root.startupDone) return
     root.startupDone = true
@@ -244,6 +250,9 @@ Panel {
     }
     if (f.length >= 25) {
       root.terminalOnly = f[24] === "1"
+    }
+    if (f.length >= 26) {
+      root.menuBorder = root.safeInt(f[25], 2)
     }
   }
 
@@ -291,6 +300,7 @@ Panel {
   Timer { id: gammaDebounce; interval: 45; repeat: false; onTriggered: root.applyGamma() }
   Timer { id: nightDebounce; interval: 55; repeat: false; onTriggered: root.applyNightLight() }
   Timer { id: colWidthDebounce; interval: 45; repeat: false; onTriggered: root.applyColumnWidth() }
+  Timer { id: menuBorderDebounce; interval: 60; repeat: false; onTriggered: root.applyMenuBorder() }
 
   Process {
     id: readProc
@@ -658,6 +668,12 @@ Panel {
             value: root.borderSize
             minVal: 0; maxVal: 6; stepVal: 1; suffix: "px"
             onAdjusted: function(v) { root.borderSize = Math.round(v); root.scheduleApply() }
+          }
+          SliderRow {
+            label: strings.t("menuBorder")
+            value: root.menuBorder
+            minVal: 0; maxVal: 6; stepVal: 1; suffix: "px"
+            onAdjusted: function(v) { root.menuBorder = Math.round(v); root.scheduleMenuBorder() }
           }
           SliderRow {
             label: strings.t("rounding")

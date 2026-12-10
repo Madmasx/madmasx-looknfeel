@@ -44,6 +44,7 @@ load_state_defaults() {
   ANIMS=1
   COL_WIDTH=0.50
   TERMINAL_ONLY=1
+  MENU_BORDER=2
   BRIGHTNESS=""
   GAMMA=""
   NIGHT_ON=""
@@ -78,12 +79,41 @@ BLUR_POPUPS=$BLUR_POPUPS
 ANIMS=$ANIMS
 COL_WIDTH=$COL_WIDTH
 TERMINAL_ONLY=$TERMINAL_ONLY
+MENU_BORDER=$MENU_BORDER
 BRIGHTNESS=$BRIGHTNESS
 GAMMA=$GAMMA
 NIGHT_ON=$NIGHT_ON
 TEMP=$TEMP
 EOF
   mv -f "$tmp" "$STATE_FILE"
+}
+
+apply_menu_border() {
+  local bw="${1:-2}"
+  local toml="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/current/theme/shell.toml"
+  [ -f "$toml" ] || return 0
+  python3 - "$toml" "$bw" <<'PY'
+import re, sys
+path, bw = sys.argv[1], sys.argv[2]
+with open(path, 'r', encoding='utf-8') as f:
+    text = f.read()
+
+def set_bw(section, src):
+    pat = re.compile(r'(^\[' + re.escape(section) + r'\]\s*\n)(.*?)(?=^\[|\Z)', re.M | re.S)
+    def repl(m):
+        head, body = m.group(1), m.group(2)
+        if re.search(r'^\s*#?\s*border-width\s*=', body, re.M):
+            body = re.sub(r'^\s*#?\s*border-width\s*=.*$', f'border-width     = {bw}', body, count=1, flags=re.M)
+        else:
+            body = body.rstrip('\n') + f'\nborder-width     = {bw}\n\n'
+        return head + body
+    return pat.sub(repl, src, count=1)
+
+text = set_bw('popups', text)
+text = set_bw('menu', text)
+with open(path, 'w', encoding='utf-8') as f:
+    f.write(text)
+PY
 }
 
 apply_hypr_visuals() {
@@ -214,12 +244,12 @@ print_live() {
     inactive_op="$INACTIVE_OP"
   fi
 
-  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
     "${border:-1}" "${rounding:-6}" "${gaps_in:-4}" "${gaps_out:-9}" \
     "${active_op:-1.0}" "${inactive_op:-0.94}" "${dim:-0}" \
     "${blur_en:-1}" "${blur_size:-5}" "${blur_passes:-3}" "${blur_xray:-0}" "${shadow:-0}" \
     "${blur_noise:-0.01}" "${blur_contrast:-0.89}" "${blur_brightness:-1.00}" "${blur_vibrancy:-0.17}" "${blur_popups:-0}" \
-    "$brightness" "$gamma" "$night_on" "$temp" "${anims:-1}" "${col_width:-0.50}" "$auto_apply" "$term_only"
+    "$brightness" "$gamma" "$night_on" "$temp" "${anims:-1}" "${col_width:-0.50}" "$auto_apply" "$term_only" "${MENU_BORDER:-2}"
 }
 
 case "$cmd" in
@@ -231,6 +261,7 @@ case "$cmd" in
     load_state_defaults
     if [ -f "$STATE_FILE" ] && [ "${AUTO_APPLY:-1}" = "1" ]; then
       apply_hypr_visuals
+      [[ "${MENU_BORDER:-}" =~ ^[0-9]+$ ]] && apply_menu_border "$MENU_BORDER"
       if [[ "$BRIGHTNESS" =~ ^[0-9]+$ ]] && command -v brightnessctl >/dev/null 2>&1; then
         brightnessctl set "${BRIGHTNESS}%" >/dev/null 2>&1 || true
       fi
@@ -365,6 +396,16 @@ case "$cmd" in
     fi
     load_state_defaults
     COL_WIDTH="$val"
+    save_state
+    ;;
+
+  menu-border)
+    val="${2:-2}"
+    [[ "$val" =~ ^[0-9]+$ ]] || { echo "invalid-menu-border:$val" >&2; exit 1; }
+    [ "$val" -gt 8 ] && val=8
+    apply_menu_border "$val"
+    load_state_defaults
+    MENU_BORDER="$val"
     save_state
     ;;
 

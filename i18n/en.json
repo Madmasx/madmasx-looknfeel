@@ -18,6 +18,7 @@
   "tempNight": "Night 3200K",
   "animations": "Window animations",
   "borderSize": "Border width",
+  "menuBorder": "Menu / panel border",
   "rounding": "Corner radius",
   "gapsIn": "Inner gaps",
   "gapsOut": "Outer gaps",
