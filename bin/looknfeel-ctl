@@ -141,12 +141,17 @@ EOF
 
 apply_menu_border() {
   local bw="${1:-2}"
+  is_int_range "$bw" 0 8 || return 0
   local toml="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/current/theme/shell.toml"
   [ -f "$toml" ] || return 0
   python3 - "$toml" "$bw" <<'PY'
-import re, sys
+import os, re, stat, sys, tempfile
+
 path, bw = sys.argv[1], sys.argv[2]
-with open(path, 'r', encoding='utf-8') as f:
+real_path = os.path.realpath(path)
+st = os.stat(real_path)
+
+with open(real_path, 'r', encoding='utf-8') as f:
     text = f.read()
 
 def set_bw(section, src):
@@ -160,10 +165,29 @@ def set_bw(section, src):
         return head + body
     return pat.sub(repl, src, count=1)
 
-text = set_bw('popups', text)
-text = set_bw('menu', text)
-with open(path, 'w', encoding='utf-8') as f:
-    f.write(text)
+updated = set_bw('menu', set_bw('popups', text))
+if updated == text:
+    sys.exit(0)
+
+parent = os.path.dirname(real_path) or '.'
+fd, tmp_path = tempfile.mkstemp(prefix='.shell.toml.', suffix='.tmp', dir=parent)
+try:
+    with os.fdopen(fd, 'w', encoding='utf-8') as f:
+        f.write(updated)
+        f.flush()
+        os.fsync(f.fileno())
+    os.chmod(tmp_path, stat.S_IMODE(st.st_mode))
+    try:
+        os.chown(tmp_path, st.st_uid, st.st_gid)
+    except PermissionError:
+        pass
+    os.replace(tmp_path, real_path)
+except BaseException:
+    try:
+        os.unlink(tmp_path)
+    except OSError:
+        pass
+    raise
 PY
 }
 
