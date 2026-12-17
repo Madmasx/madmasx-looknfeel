@@ -42,20 +42,14 @@ No root privileges or background daemons required.
 
 ## Installation
 
-### Via Omarchy CLI
+Install directly from the Omarchy CLI:
 
 ```bash
 omarchy plugin install https://github.com/Madmasx/madmasx-looknfeel
 omarchy bar put madmasx.looknfeel --section right
 ```
 
-### Manual
-
-```bash
-git clone https://github.com/Madmasx/madmasx-looknfeel ~/.config/omarchy/plugins/madmasx.looknfeel
-omarchy-shell shell rescanPlugins
-omarchy bar put madmasx.looknfeel --section right
-```
+Or copy a downloaded release archive into `~/.config/omarchy/plugins/madmasx.looknfeel` and run `omarchy-shell shell rescanPlugins`.
 
 ---
 
