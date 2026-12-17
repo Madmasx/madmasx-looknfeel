@@ -22,6 +22,13 @@ get_bool() {
   hyprctl getoption "$1" 2>/dev/null | awk '/^bool:/ {print ($2 == "true" ? 1 : 0); exit}'
 }
 
+is_bool() { [[ "$1" =~ ^[01]$ ]]; }
+is_int_range() {
+  local val="$1" lo="$2" hi="$3"
+  [[ "$val" =~ ^[0-9]+$ ]] && [ "$val" -ge "$lo" ] && [ "$val" -le "$hi" ]
+}
+is_float() { [[ "$1" =~ ^[0-9]+(\.[0-9]+)?$ ]]; }
+
 load_state_defaults() {
   AUTO_APPLY=1
   BORDER=1
@@ -50,9 +57,53 @@ load_state_defaults() {
   NIGHT_ON=""
   TEMP="4000"
   if [ -f "$STATE_FILE" ]; then
-    # shellcheck disable=SC1090
-    source "$STATE_FILE" || true
+    local line key val
+    while IFS= read -r line || [ -n "$line" ]; do
+      line="${line%$'\r'}"
+      [[ -z "$line" || "$line" == \#* || "$line" != *=* ]] && continue
+      key="${line%%=*}"
+      val="${line#*=}"
+      case "$key" in
+        AUTO_APPLY)      is_bool "$val" && AUTO_APPLY="$val" ;;
+        BORDER)          is_int_range "$val" 0 10 && BORDER="$val" ;;
+        ROUNDING)        is_int_range "$val" 0 40 && ROUNDING="$val" ;;
+        GAPS_IN)         is_int_range "$val" 0 50 && GAPS_IN="$val" ;;
+        GAPS_OUT)        is_int_range "$val" 0 80 && GAPS_OUT="$val" ;;
+        ACTIVE_OP)       is_float "$val" && ACTIVE_OP="$val" ;;
+        INACTIVE_OP)     is_float "$val" && INACTIVE_OP="$val" ;;
+        DIM)             is_bool "$val" && DIM="$val" ;;
+        BLUR_EN)         is_bool "$val" && BLUR_EN="$val" ;;
+        BLUR_SIZE)       is_int_range "$val" 0 30 && BLUR_SIZE="$val" ;;
+        BLUR_PASSES)     is_int_range "$val" 1 10 && BLUR_PASSES="$val" ;;
+        BLUR_XRAY)       is_bool "$val" && BLUR_XRAY="$val" ;;
+        SHADOW)          is_bool "$val" && SHADOW="$val" ;;
+        BLUR_NOISE)      is_float "$val" && BLUR_NOISE="$val" ;;
+        BLUR_CONTRAST)   is_float "$val" && BLUR_CONTRAST="$val" ;;
+        BLUR_BRIGHTNESS) is_float "$val" && BLUR_BRIGHTNESS="$val" ;;
+        BLUR_VIBRANCY)   is_float "$val" && BLUR_VIBRANCY="$val" ;;
+        BLUR_POPUPS)     is_bool "$val" && BLUR_POPUPS="$val" ;;
+        ANIMS)           is_bool "$val" && ANIMS="$val" ;;
+        COL_WIDTH)       is_float "$val" && COL_WIDTH="$val" ;;
+        TERMINAL_ONLY)   is_bool "$val" && TERMINAL_ONLY="$val" ;;
+        MENU_BORDER)     is_int_range "$val" 0 8 && MENU_BORDER="$val" ;;
+        BRIGHTNESS)      [ -z "$val" ] && BRIGHTNESS="" || { is_int_range "$val" 5 100 && BRIGHTNESS="$val"; } ;;
+        GAMMA)           [ -z "$val" ] && GAMMA="" || { is_int_range "$val" 20 100 && GAMMA="$val"; } ;;
+        NIGHT_ON)        [ -z "$val" ] && NIGHT_ON="" || { is_bool "$val" && NIGHT_ON="$val"; } ;;
+        TEMP)            is_int_range "$val" 1500 10000 && TEMP="$val" ;;
+        *) ;; # Ignore unknown keys
+      esac
+    done < "$STATE_FILE"
   fi
+}
+
+validate_hypr_vars() {
+  local v
+  for v in "$BORDER" "$ROUNDING" "$GAPS_IN" "$GAPS_OUT" "$DIM" "$BLUR_EN" "$BLUR_SIZE" "$BLUR_PASSES" "$BLUR_XRAY" "$SHADOW" "$BLUR_POPUPS" "$ANIMS" "$TERMINAL_ONLY"; do
+    [[ "$v" =~ ^[0-9]+$ ]] || { echo "invalid-int:$v" >&2; exit 1; }
+  done
+  for v in "$ACTIVE_OP" "$INACTIVE_OP" "$BLUR_NOISE" "$BLUR_CONTRAST" "$BLUR_BRIGHTNESS" "$BLUR_VIBRANCY" "$COL_WIDTH"; do
+    [[ "$v" =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "invalid-float:$v" >&2; exit 1; }
+  done
 }
 
 save_state() {
@@ -117,6 +168,7 @@ PY
 }
 
 apply_hypr_visuals() {
+  validate_hypr_vars
   local dim_b="false"; [ "$DIM" = "1" ] && dim_b="true"
   local blur_b="false"; [ "$BLUR_EN" = "1" ] && blur_b="true"
   local xray_b="false"; [ "$BLUR_XRAY" = "1" ] && xray_b="true"
@@ -355,6 +407,7 @@ case "$cmd" in
   nightlight)
     enabled="${2:-0}"
     temp="${3:-4000}"
+    is_bool "$enabled" || { echo "invalid-enabled:$enabled" >&2; exit 1; }
     [[ "$temp" =~ ^[0-9]+$ ]] || { echo "invalid-temp:$temp" >&2; exit 1; }
     [ "$temp" -lt 2200 ] && temp=2200
     [ "$temp" -gt 6500 ] && temp=6500
@@ -375,6 +428,7 @@ case "$cmd" in
 
   animations)
     enabled="${2:-1}"
+    is_bool "$enabled" || { echo "invalid-enabled:$enabled" >&2; exit 1; }
     anim_b="false"; [ "$enabled" = "1" ] && anim_b="true"
     out="$(hyprctl eval "hl.config({ animations = { enabled = $anim_b } })" 2>&1)"
     if [ "$out" != "ok" ]; then
