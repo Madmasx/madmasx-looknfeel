@@ -20,7 +20,7 @@ Panel {
   readonly property color fg: root.bar ? root.bar.foreground : "#ffffff"
   readonly property color bg: root.bar ? root.bar.background : "#000000"
   readonly property color urgentColor: root.bar ? root.bar.urgent : "#ff5555"
-  readonly property color accentColor: Color.accent || "#8d8d8d"
+  readonly property color accentColor: Commons.Color.accent || "#8d8d8d"
   readonly property string fontFam: root.bar ? root.bar.fontFamily : Style.font.family
   readonly property color hoverFill: root.bar ? Style.hoverFillFor(root.bar.foreground, root.accentColor) : "transparent"
   readonly property color selectedFill: root.bar ? Style.selectedFillFor(root.bar.foreground, root.accentColor) : "transparent"
@@ -367,9 +367,11 @@ Panel {
     if (opened) readLive()
   }
 
-  // Bar widget button: crisp sliders icon
-  implicitWidth: button.implicitWidth
-  implicitHeight: button.implicitHeight
+  // Bar widget button: crisp sliders icon (horizontal + vertical bar ready)
+  readonly property bool vertical: root.bar ? Boolean(root.bar.vertical) : false
+  readonly property int barSize: root.bar ? Number(root.bar.barSize || 0) : 0
+  implicitWidth: root.vertical && root.barSize > 0 ? root.barSize : button.implicitWidth
+  implicitHeight: root.vertical ? Math.max(button.implicitHeight, 26) : (root.barSize > 0 ? root.barSize : button.implicitHeight)
 
   BarIconButton {
     id: button
